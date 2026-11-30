@@ -21,10 +21,7 @@ const setVisible = (id: string, visible: boolean) => {
  */
 
 export const showHeader = () => {
-  const header = document.getElementById('header')
-  if (header) {
-    header.style.display = ''
-  }
+  setVisible('header', true)
 }
 
 export const showUserMenu = (ev: MouseEvent) => {
