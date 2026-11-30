@@ -26520,10 +26520,7 @@ components: ${componentsToDebugString(components)}
     });
   };
   var showHeader = () => {
-    const header = document.getElementById("header");
-    if (header) {
-      header.style.display = "";
-    }
+    setVisible("header", true);
   };
   var showUserMenu = (ev) => {
     stopPropagation(ev);
