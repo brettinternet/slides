@@ -1,15 +1,24 @@
 ---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/evilmartians/lefthook/master/schema.json
+
+glob_matcher: doublestar
+
 pre-commit:
   parallel: true
-  commands:
-    biome:
-      glob: "*.{ts,js,css,json,jsonc}"
+  jobs:
+    - name: Check staged JS/TS/CSS/JSON with Biome
+      glob: "**/*.{ts,js,css,json,jsonc}"
       run: mise exec bun -- bunx biome check --write {staged_files}
       stage_fixed: true
-    gitleaks:
+    - name: Check for secret leaks
       run: mise exec gitleaks -- gitleaks git --staged --redact --config .github/gitleaks.toml
 
+commit-msg:
+  jobs:
+    - name: Check commit message
+      run: scripts/check-commit-message {1}
+
 pre-push:
-  commands:
-    check:
-      run: task check
+  jobs:
+    - name: Run full project checks
+      run: mise exec -- task check

@@ -40,14 +40,24 @@ tasks:
     cmd: hugo --minify --cleanDestinationDir
 
   kill:
-    desc: Kill process running on client dev port
-    cmd: lsof -t -i tcp:1313 | xargs kill
+    desc: Kill process listening on client dev port
+    cmd: pids=$(lsof -t -sTCP:LISTEN -i tcp:1313 || true); [ -z "$pids" ] || kill $pids
+
+  check:staged:
+    desc: Run pre-commit checks on staged files
+    aliases: [check-staged]
+    cmd: mise exec lefthook -- lefthook run pre-commit
 
   check:
     desc: Run project checks
     cmds:
-      - bun run check
+      - mise exec bun -- bun run check
       - task: build
+
+  ci:
+    desc: Full local and CI gate
+    cmd:
+      task: check
 
   fix:
     desc: Fix project checks
