@@ -35,7 +35,7 @@ const setSyncStatus = (enabled: boolean) => {
     syncStatusIconActive.style.display = enabled ? '' : 'none'
   }
   if (syncStatusText) {
-    syncStatusText.innerText = enabled ? 'Following' : 'Not following'
+    syncStatusText.textContent = enabled ? 'Following' : 'Not following'
   }
 }
 

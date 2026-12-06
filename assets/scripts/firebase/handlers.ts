@@ -92,7 +92,7 @@ const setDisplayName = (user: User) => {
 
   const username = document.getElementById('username')
   if (username) {
-    username.innerText = displayName
+    username.textContent = displayName
     username.style.display = 'block'
   }
 }
