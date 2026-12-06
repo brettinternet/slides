@@ -51,45 +51,44 @@
   Reveal.initialize(options);
 </script>
 
-{{/*  check if we need to load mermaid and its render trick.
-      mermaid is not rendered correctly in reveal if we don't hook
-      to the slidechanged event. (mermaid viewBox element has wrong sizes).
-      manage hot-reload by using the reveal ready event.
-*/}}
-{{ $hasMermaid := false }}
-{{ $hasMath := false }}
-{{ range .Site.Pages }}
+{{/*  Only check the current deck and its section pages for Mermaid / MathJax  */}}
+{{ $hasMermaid := .Page.Store.Get "hasMermaid" }}
+{{ $hasMath := or .Page.Params.math (.Page.Store.Get "hasMath") }}
+{{ range .Pages }}
   {{ if .Store.Get "hasMermaid" }}
     {{ $hasMermaid = true }}
   {{ end }}
-  {{ if or .Params.math (.Store.Get "hasMath")  }}
+  {{ if or .Params.math (.Store.Get "hasMath") }}
     {{ $hasMath = true }}
   {{ end }}
 {{ end }}
 
 {{ if $hasMermaid }}
-  {{ $mermaidSrc := resources.GetRemote "https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js" }}
-  <script type="text/javascript" src="{{ $mermaidSrc.RelPermalink }}"></script>
+  {{ with resources.GetRemote "https://cdn.jsdelivr.net/npm/mermaid@11.12.2/dist/mermaid.min.js" }}
+    {{ with . | fingerprint }}
+  <script defer src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}" crossorigin="anonymous"></script>
+    {{ end }}
+  {{ end }}
   <script type="text/javascript">
-    mermaid.initialize({startOnLoad: false});
-    let render = (event) => {
-      let mermaidElems = event.currentSlide.querySelectorAll('.mermaid');
-      if (!mermaidElems.length){
-          return
+    window.addEventListener('DOMContentLoaded', function() {
+      if (typeof mermaid === 'undefined') {
+        return;
       }
-      mermaidElems.forEach(mermaidElem => {
-          let processed = mermaidElem.getAttribute('data-processed');
-          if (!processed){
-              // https://github.com/mermaid-js/mermaid/issues/311#issuecomment-332557344
-              mermaid.init(undefined, mermaidElem);
-          }
-      });
-    };
-    // support current page reload with possible mermaid element
-    render({currentSlide: Reveal.getCurrentSlide()});
-
-    Reveal.on('slidechanged', render);
-    Reveal.on('ready', render);
+      mermaid.initialize({ startOnLoad: false });
+      var render = function(event) {
+        var slide = event && event.currentSlide ? event.currentSlide : Reveal.getCurrentSlide();
+        if (!slide) {
+          return;
+        }
+        var nodes = Array.from(slide.querySelectorAll('.mermaid:not([data-processed])'));
+        if (nodes.length) {
+          mermaid.run({ nodes: nodes });
+        }
+      };
+      render({ currentSlide: Reveal.getCurrentSlide() });
+      Reveal.on('slidechanged', render);
+      Reveal.on('ready', render);
+    });
   </script>
 {{ end }}
 
@@ -104,9 +103,11 @@
     }
   };
 </script>
-  
-{{ $mathjaxSrc := resources.GetRemote "https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js" }}
-<script type="text/javascript" id="MathJax-script" async src="{{ $mathjaxSrc.RelPermalink }}"></script>
+  {{ with resources.GetRemote "https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js" }}
+    {{ with . | fingerprint }}
+<script type="text/javascript" id="MathJax-script" async src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}" crossorigin="anonymous"></script>
+    {{ end }}
+  {{ end }}
 {{ end }}
 
 {{- $custom_js := $.Param "reveal_hugo.custom_js" -}}

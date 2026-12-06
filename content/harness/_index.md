@@ -205,7 +205,7 @@ my-app/
 
 ---
 
-{{< slide background-image="cody-jarem.png" >}}
+{{< slide background-image="cody-jarem.webp" >}}
 
 #### System designers
 
@@ -288,7 +288,7 @@ So maybe there are more harnesses that might be right for our products, or your 
 
 ---
 
-<img src="boot.png" alt="very tall heel in boot" height="500px" />
+<img src="boot.webp" alt="very tall heel in boot" height="500px" />
 
 {{% note %}}
 This is Gaia's shoe from a couple years ago.

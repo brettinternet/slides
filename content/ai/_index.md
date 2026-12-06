@@ -64,7 +64,7 @@ Let me go over each one.
 
 ---
 
-<img src="vscode-typo.gif" alt="predictive codegen example" width="70%" />
+<video src="vscode-typo.mp4" autoplay loop muted playsinline width="70%" aria-label="predictive codegen example"></video>
 
 {{% note %}}
 FIRST: Code completions
@@ -76,7 +76,7 @@ They're extremely context-aware changes. It's a friend that finishes my sentence
 
 ---
 
-<img src="websocket-discovery.png" alt="terminal output" height="500px" />
+<img src="websocket-discovery.webp" alt="terminal output" height="500px" />
 
 [Websocket proxy side-effect summary](https://www.notion.so/pdqhq/Websocket-Proxy-connection-flow-231964a5c89680b097ede4d5d2e6d762)
 
