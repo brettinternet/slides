@@ -33,6 +33,7 @@ export const showUserMenu = (ev: MouseEvent) => {
   })
   withElement('user-menu', (userMenu) => {
     userMenu.classList.add('opaque')
+    userMenu.setAttribute('aria-expanded', 'true')
     userMenu.onclick = hideUserMenu
   })
 }
@@ -42,6 +43,7 @@ export const hideUserMenu = () => {
   document.removeEventListener('click', handleDocumentDropdownClick)
   withElement('user-menu', (userMenu) => {
     userMenu.classList.remove('opaque')
+    userMenu.setAttribute('aria-expanded', 'false')
     userMenu.onclick = showUserMenu
   })
 }
@@ -54,34 +56,13 @@ function handleDocumentDropdownClick() {
  * Auth
  */
 
-export const hideAuthUI = () => {
-  setVisible('firebase-ui', false)
-  document.removeEventListener('click', handleDocumentAuthClick)
-}
-
-function handleDocumentAuthClick() {
-  hideAuthUI()
-}
-
-export const handleSignInClick = (ev: MouseEvent) => {
-  stopPropagation(ev)
-  withElement('firebase-ui', (uiRoot) => {
-    setVisible('firebase-ui', true)
-    document.body.appendChild(uiRoot)
-    uiRoot.onclick = stopPropagation
-    uiRoot.focus()
-  })
-  document.addEventListener('click', handleDocumentAuthClick)
-}
-
 export const handleSignOut = () => {
+  hideUserMenu()
   showSignInButton()
   const userIcon = document.getElementById('user-icon')
   if (userIcon) {
-    const userImage = userIcon.getElementsByTagName('img')[0]
-    if (userImage) {
-      userImage.remove()
-    }
+    userIcon.classList.remove('with-image')
+    userIcon.querySelector('img')?.remove()
   }
 }
 
@@ -130,7 +111,6 @@ const setUserImage = (user: User) => {
 
 export const handleSignedIn = (user: User) => {
   hideSignIn()
-  hideAuthUI()
 
   setDisplayName(user)
 

@@ -1,18 +1,37 @@
-const getHostnameWithPath = () =>
-  `${window.location.hostname}/${window.location.pathname.split('/')[1]}`
+const normalizeDeckPath = (pathname: string) =>
+  pathname.replace(/\/index\.html$/, '').replace(/\/$/, '')
 
 /**
- * Ensure the URL is a new domain or a different path than /slides
- * so we know it's not a slide link.
+ * Return true when href points to an external http(s) URL outside the current slide deck.
  */
-export const isNotALinkToSlide = (href: string) =>
-  href?.includes('http') &&
-  (!href.includes(window.location.hostname) ||
-    !href.includes(getHostnameWithPath()))
+export const isNotALinkToSlide = (href: string): boolean => {
+  if (!href) {
+    return false
+  }
+  try {
+    const target = new URL(href, window.location.href)
+    if (target.protocol !== 'http:' && target.protocol !== 'https:') {
+      return false
+    }
+    return (
+      target.origin !== window.location.origin ||
+      normalizeDeckPath(target.pathname) !==
+        normalizeDeckPath(window.location.pathname)
+    )
+  } catch {
+    return false
+  }
+}
+
+const sanitizeSlug = (raw: string): string =>
+  raw.replace(/[.#$[\]/]/g, '-').replace(/^-+|-+$/g, '')
 
 export const getSlug = (): string => {
-  const trailingSlashRemoved = window.location.pathname.replace(/\/$/, '')
-  return trailingSlashRemoved.substring(
-    trailingSlashRemoved.lastIndexOf('/') + 1,
-  )
+  const headerSlug = document.getElementById('header')?.dataset.slug
+  if (headerSlug) {
+    return sanitizeSlug(headerSlug)
+  }
+  const normalized = normalizeDeckPath(window.location.pathname)
+  const segment = normalized.substring(normalized.lastIndexOf('/') + 1)
+  return sanitizeSlug(segment) || 'root'
 }

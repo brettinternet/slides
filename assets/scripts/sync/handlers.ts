@@ -1,27 +1,7 @@
 import type Reveal from 'reveal.js'
 
-export const setViewerCount = (count: number) => {
-  const viewerCount = document.getElementById('viewer-count')
-  if (viewerCount) {
-    if (Number.isInteger(count)) {
-      viewerCount.style.display = ''
-      viewerCount.innerText = count.toString()
-    } else {
-      viewerCount.style.display = 'none'
-    }
-  }
-}
-
-export const setupViewer = (_reveal: Reveal) => {
-  // toggle pause keycodes and autoslide
-  // https://github.com/hakimel/reveal.js/blob/4fe3946cb43de57f79aaa7b646aee7e78f4bcc75/js/controllers/keyboard.js#L353
-  // NOTE: does not work :(
-  // ;[
-  //   // autoslide
-  //   65,
-  //   // pause
-  //   58, 59, 66, 86, 190, 191,
-  // ].forEach(reveal.removeKeyBinding)
+export const setupViewer = (reveal: Reveal) => {
+  reveal.getRevealElement().classList.add('viewer-synced')
 
   const resumeButtons = document.getElementsByClassName(
     'resume-button',
@@ -29,16 +9,10 @@ export const setupViewer = (_reveal: Reveal) => {
   Array.from(resumeButtons).forEach((el) => {
     el.remove()
   })
+}
 
-  const pauseOverlays = document.getElementsByClassName(
-    'pause-overlay',
-  ) as HTMLCollectionOf<HTMLElement>
-  Array.from(pauseOverlays).forEach((el) => {
-    const clone = el.cloneNode(true)
-    if (el.parentElement) {
-      el.parentElement.replaceChild(clone, el)
-    }
-  })
+export const teardownViewer = (reveal: Reveal) => {
+  reveal.getRevealElement().classList.remove('viewer-synced')
 }
 
 const setSyncStatus = (enabled: boolean) => {

@@ -1,7 +1,5 @@
-/* eslint-disable @typescript-eslint/ban-ts-comment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access */
-
 import type { FirebaseApp } from 'firebase/app'
-import { getAuth, type User } from 'firebase/auth'
+import { getAuth, onAuthStateChanged, type User } from 'firebase/auth'
 import type { DatabaseReference, DataSnapshot } from 'firebase/database'
 import * as firebaseDatabase from 'firebase/database'
 import type Reveal from 'reveal.js'
@@ -14,6 +12,7 @@ import {
   hideSyncButton,
   setupViewer,
   showSyncButton,
+  teardownViewer,
 } from './handlers'
 
 type RevealEvent = Parameters<Parameters<Reveal['addEventListener']>[1]>[0]
@@ -23,8 +22,6 @@ type Indices = {
   v: number
   f?: number | null
 }
-
-const noop = () => {}
 
 enum State {
   OVERVIEW_SHOWN = 'overviewshown',
@@ -36,25 +33,66 @@ type PresentationStore = {
   indices: Indices
   autoSlide: boolean
   paused: boolean
-  presenterUid: string | undefined
+  presenterUid?: string
+  sourceInstanceId?: string
 }
 
 type Args = {
   app: FirebaseApp
   reveal: Reveal
-  clientId: string
+  instanceId: string
   presenterUids: string[]
   dbPaths: DbPaths
-  onPresentationStart?: (isPresenter: boolean) => void
 }
 
-/**
- * TODO: sync pause state, prevent viewer unpause and remove resume button
- */
+const isValidState = (value: unknown): value is State =>
+  value === State.OVERVIEW_SHOWN || value === State.OVERVIEW_HIDDEN
+
+const parsePresentationStore = (raw: unknown): PresentationStore | null => {
+  if (typeof raw !== 'object' || raw === null) {
+    return null
+  }
+  const candidate = raw as Record<string, unknown>
+  const indices = candidate.indices as Record<string, unknown> | undefined
+  if (
+    !isValidState(candidate.state) ||
+    typeof indices !== 'object' ||
+    indices === null ||
+    typeof indices.h !== 'number' ||
+    typeof indices.v !== 'number' ||
+    typeof candidate.autoSlide !== 'boolean' ||
+    typeof candidate.paused !== 'boolean'
+  ) {
+    return null
+  }
+
+  const fragment =
+    typeof indices.f === 'number' || indices.f === null ? indices.f : null
+
+  return {
+    state: candidate.state,
+    indices: {
+      h: indices.h,
+      v: indices.v,
+      f: fragment,
+    },
+    autoSlide: candidate.autoSlide,
+    paused: candidate.paused,
+    presenterUid:
+      typeof candidate.presenterUid === 'string'
+        ? candidate.presenterUid
+        : undefined,
+    sourceInstanceId:
+      typeof candidate.sourceInstanceId === 'string'
+        ? candidate.sourceInstanceId
+        : undefined,
+  }
+}
+
 export class Sync {
   isSynced = false
   isActivePresentation = false
-  clientId: string
+  instanceId: string
   app: FirebaseApp
   reveal: Reveal
   presenterUids: string[]
@@ -63,28 +101,21 @@ export class Sync {
   private ref: DatabaseReference
   private magneticTimeout?: number
   private magneticTimeoutTime = 1000
-  private onPresentationStart: (isPresenter: boolean) => void
+  private isApplyingRemoteUpdate = false
+  private hasRegisteredDisconnect = false
 
-  constructor({
-    app,
-    reveal,
-    clientId,
-    presenterUids,
-    dbPaths,
-    onPresentationStart = noop,
-  }: Args) {
+  constructor({ app, reveal, instanceId, presenterUids, dbPaths }: Args) {
     this.app = app
     this.reveal = reveal
     this.presenterUids = presenterUids
-    this.clientId = clientId
-    this.onPresentationStart = onPresentationStart
+    this.instanceId = instanceId
     const db = firebaseDatabase.getDatabase(app)
     this.ref = firebaseDatabase.ref(db, dbPaths.presentation)
 
-    getAuth(app).onAuthStateChanged((user: User | null) => {
-      if (user) {
+    onAuthStateChanged(getAuth(app), (user: User | null) => {
+      if (user && this.isAuthorizedPresenter()) {
+        this.registerPresenterDisconnect()
         this.handleRevealEvent()
-        this.onPresentationStart(this.isAuthorizedPresenter())
       }
     })
     reveal.addEventListener('slidechanged', this.handleRevealEvent)
@@ -96,17 +127,6 @@ export class Sync {
     reveal.addEventListener('autoslideresumed', this.handleRevealEvent)
     reveal.addEventListener('paused', this.handleRevealEvent)
     reveal.addEventListener('resumed', this.handleRevealEvent)
-    // Upgrade Reveal version - need to fork reveal-hugo - disallow skipping ahead of Math.max(h/v/f)
-    // https://github.com/dzello/reveal-hugo/pull/115
-    // reveal.addEventListener('beforeslidechange', (event) => {
-    //   console.log('BEFORE CHANGE', event)
-    // })
-
-    window.addEventListener('beforeunload', () => {
-      if (reveal && this.isAuthorizedPresenter()) {
-        this.killPresentation()
-      }
-    })
 
     const isReady = reveal.getRevealElement().classList.contains('ready')
     if (isReady) {
@@ -131,6 +151,25 @@ export class Sync {
     this.startSync()
   }
 
+  private registerPresenterDisconnect = () => {
+    if (this.hasRegisteredDisconnect) {
+      return
+    }
+    this.hasRegisteredDisconnect = true
+    void firebaseDatabase.onDisconnect(this.ref).remove()
+  }
+
+  public endPresenterSession = async () => {
+    if (!this.isAuthorizedPresenter()) {
+      return
+    }
+    if (this.hasRegisteredDisconnect) {
+      this.hasRegisteredDisconnect = false
+      await firebaseDatabase.onDisconnect(this.ref).cancel()
+    }
+    await firebaseDatabase.remove(this.ref)
+  }
+
   private startSync = () => {
     this.isSynced = true
     this.explicitUnfollow = false
@@ -146,35 +185,51 @@ export class Sync {
   private handleServerChange = (snapshot: DataSnapshot) => {
     const values = this.getSnapshotValues(snapshot)
     this.presenterValues = values
-    if (this.presenterValues && !this.isAuthorizedPresenter()) {
+
+    if (this.isAuthorizedPresenter()) {
+      if (values && values.sourceInstanceId !== this.instanceId) {
+        this.updateSlides(values)
+      }
+      return
+    }
+
+    if (values) {
       if (!this.isActivePresentation) {
         this.initializeViewerPresentation()
       }
       if (this.isSynced) {
-        this.updateSlides()
+        this.updateSlides(values)
       }
-    } else if (!this.isAuthorizedPresenter()) {
+    } else {
       this.endPresentation()
     }
   }
 
   private updateSlides = (values = this.presenterValues) => {
-    if (values && values.paused !== this.reveal.isPaused()) {
-      this.reveal.togglePause(values.paused)
+    if (!values) {
+      return
     }
+    this.isApplyingRemoteUpdate = true
+    try {
+      if (values.paused !== this.reveal.isPaused()) {
+        this.reveal.togglePause(values.paused)
+      }
 
-    if (values && values.autoSlide !== this.reveal.isAutoSliding()) {
-      this.reveal.toggleAutoSlide(values.autoSlide)
+      if (values.autoSlide !== this.reveal.isAutoSliding()) {
+        this.reveal.toggleAutoSlide(values.autoSlide)
+      }
+
+      this.setSlideLocation(values.indices)
+      this.setSlideState(values.state)
+    } finally {
+      this.isApplyingRemoteUpdate = false
     }
-
-    this.setSlideLocation(values?.indices)
-    this.setSlideState(values?.state)
   }
 
   private getSnapshotValues = (
     snapshot: DataSnapshot,
-  ): PresentationStore | null | undefined =>
-    snapshot.exists() ? (snapshot.val() as PresentationStore | null) : undefined
+  ): PresentationStore | null =>
+    snapshot.exists() ? parsePresentationStore(snapshot.val()) : null
 
   private stopSync = (explicit = false) => {
     this.explicitUnfollow = explicit
@@ -186,6 +241,9 @@ export class Sync {
     this.reveal.isOverview() ? State.OVERVIEW_SHOWN : State.OVERVIEW_HIDDEN
 
   private handleRevealEvent = (_event?: RevealEvent) => {
+    if (this.isApplyingRemoteUpdate) {
+      return
+    }
     if (this.isAuthorizedPresenter()) {
       this.emitRevealAction(this.getState(), this.reveal.getIndices())
     } else {
@@ -196,11 +254,7 @@ export class Sync {
   /**
    * Magnetic follow - allow participants to roam and come back
    */
-  private handleRoamingUser = (position?: {
-    h: number
-    v: number
-    f?: number
-  }) => {
+  private handleRoamingUser = (position?: Indices) => {
     if (this.magneticTimeout) {
       window.clearTimeout(this.magneticTimeout)
     }
@@ -223,8 +277,7 @@ export class Sync {
           }
         }, this.magneticTimeoutTime)
       } else if (
-        (this.isSynced &&
-          position &&
+        (position &&
           !this.isSameSlideLocation(position, this.presenterValues.indices)) ||
         autoSlide !== this.presenterValues.autoSlide ||
         paused !== this.presenterValues.paused
@@ -259,6 +312,7 @@ export class Sync {
   }
 
   private emitRevealAction = (state: State, indices: Indices) => {
+    this.registerPresenterDisconnect()
     const values: PresentationStore = {
       state,
       indices: {
@@ -269,6 +323,7 @@ export class Sync {
       autoSlide: this.reveal.isAutoSliding(),
       paused: this.reveal.isPaused(),
       presenterUid: this.getActiveUser()?.uid,
+      sourceInstanceId: this.instanceId,
     }
     void firebaseDatabase.set(this.ref, values)
   }
@@ -289,18 +344,13 @@ export class Sync {
         this.startSync()
       }
     }
-    this.onPresentationStart(this.isAuthorizedPresenter())
-  }
-
-  private killPresentation = () => {
-    // event listeners should clean up themselves
-    void firebaseDatabase.remove(this.ref)
   }
 
   private endPresentation = () => {
     this.isActivePresentation = false
     this.isSynced = false
-    clearTimeout(this.magneticTimeout)
+    window.clearTimeout(this.magneticTimeout)
+    teardownViewer(this.reveal)
     hideSyncButton()
   }
 
@@ -309,25 +359,22 @@ export class Sync {
   }
 
   /**
-   * If link is not relative,
-   * open it in a new tab and pause the presentation
+   * If link is external, open it in a new tab and pause the presentation
    */
   private modifyExternalPresentationLinks = () => {
     Array.from(document.links).forEach((anchor) => {
-      anchor.onclick = () => {
+      anchor.addEventListener('click', (event) => {
         if (
           (isNotALinkToSlide(anchor.href) || anchor.target === '_blank') &&
           this.isAuthorizedPresenter()
         ) {
+          event.preventDefault()
           if (!this.reveal.isPaused()) {
             this.reveal.togglePause()
           }
-          window.open(anchor.href, '_blank')
-          return false
+          window.open(anchor.href, '_blank', 'noopener,noreferrer')
         }
-
-        return true
-      }
+      })
     })
   }
 }

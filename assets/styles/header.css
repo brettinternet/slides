@@ -60,10 +60,6 @@ button.action {
   align-items: center;
 }
 
-.flex.column {
-  flex-direction: column;
-}
-
 .relative {
   position: relative;
 }
@@ -93,15 +89,6 @@ button.action {
   color: #2684ff;
 }
 
-#firebase-ui {
-  align-items: flex-end;
-  margin: 2px;
-  padding: 0.5rem;
-  top: 0;
-  right: 0;
-  left: 0;
-}
-
 .dropdown {
   position: absolute;
   z-index: 100;
@@ -112,26 +99,6 @@ button.action {
   border-color: inherit;
   border-style: solid;
   border-radius: 3px;
-}
-
-@media only screen and (min-width: 500px) {
-  #firebase-ui {
-    width: 360px;
-    left: auto;
-  }
-}
-
-#firebase-ui button {
-  transition: opacity 200ms;
-  opacity: 0.75;
-}
-
-#firebase-ui button:hover {
-  opacity: 1;
-}
-
-#firebase-ui-close {
-  margin-bottom: 0.25rem;
 }
 
 #user-dropdown {
@@ -161,10 +128,4 @@ button.action {
   align-items: center;
   justify-content: center;
   transform: scale(0.65);
-}
-
-#viewer-count {
-  opacity: 0.6;
-  font-size: 14px;
-  padding: 0.5rem;
 }

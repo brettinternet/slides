@@ -1,31 +1,37 @@
 import type { FirebaseApp } from 'firebase/app'
-import { GithubAuthProvider, getAuth } from 'firebase/auth'
-import { auth as FirebaseUI } from 'firebaseui'
+import {
+  GithubAuthProvider,
+  getAuth,
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut,
+} from 'firebase/auth'
 
 import { ToastType, toast } from '../utils/toast'
-import {
-  handleSignedIn,
-  handleSignInClick,
-  handleSignOut,
-  hideAuthUI,
-} from './handlers'
+import { handleSignedIn, handleSignOut } from './handlers'
 
-const config: FirebaseUI.Config = {
-  signInFlow: 'popup',
-  signInOptions: [
-    GithubAuthProvider.PROVIDER_ID,
-    // AnonymousAuthProvider.PROVIDER_ID
-  ],
-  tosUrl: window.location.hostname,
-  privacyPolicyUrl: window.location.hostname,
-}
+const IGNORED_POPUP_ERROR_CODES = new Set([
+  'auth/popup-closed-by-user',
+  'auth/cancelled-popup-request',
+])
 
-export default (app: FirebaseApp) => {
+const getErrorCode = (error: unknown): string | undefined =>
+  typeof error === 'object' && error !== null && 'code' in error
+    ? String((error as { code: unknown }).code)
+    : undefined
+
+const getErrorMessage = (error: unknown): string =>
+  error instanceof Error ? error.message : 'Authentication failed'
+
+export default (
+  app: FirebaseApp,
+  onBeforeSignOut?: () => Promise<void> | void,
+) => {
   const auth = getAuth(app)
-  const ui = new FirebaseUI.AuthUI(auth)
-  ui.start('#firebase-ui', config)
+  const provider = new GithubAuthProvider()
 
-  auth.onAuthStateChanged(
+  onAuthStateChanged(
+    auth,
     (user) => {
       if (user) {
         handleSignedIn(user)
@@ -38,19 +44,25 @@ export default (app: FirebaseApp) => {
     },
   )
 
-  const signOut = document.getElementById('sign-out')
-  if (signOut) {
-    signOut.onclick = () => {
-      void auth.signOut()
-      window.location.reload()
-    }
-  }
-  const signIn = document.getElementById('sign-in')
-  if (signIn) {
-    signIn.addEventListener('click', handleSignInClick)
-  }
-  const dismiss = document.getElementById('firebase-ui-close')
-  if (dismiss) {
-    dismiss.addEventListener('click', hideAuthUI)
-  }
+  const signInButton = document.getElementById('sign-in')
+  signInButton?.addEventListener('click', () => {
+    void signInWithPopup(auth, provider).catch((error: unknown) => {
+      const code = getErrorCode(error)
+      if (!code || !IGNORED_POPUP_ERROR_CODES.has(code)) {
+        toast(getErrorMessage(error), ToastType.Error)
+      }
+    })
+  })
+
+  const signOutButton = document.getElementById('sign-out')
+  signOutButton?.addEventListener('click', () => {
+    void (async () => {
+      try {
+        await onBeforeSignOut?.()
+        await signOut(auth)
+      } catch (error: unknown) {
+        toast(getErrorMessage(error), ToastType.Error)
+      }
+    })()
+  })
 }

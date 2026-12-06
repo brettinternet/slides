@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 /**
  * Types are unkept https://github.com/hakimel/reveal.js/issues/2496
  */
@@ -301,7 +300,7 @@ declare module 'reveal.js' {
     shuffle(): void
     getPreviousSlide(): Element
     getCurrentSlide(): Element
-    getIndices(slide?: Element): { h: number; v: number }
+    getIndices(slide?: Element): { h: number; v: number; f?: number }
     getProgress(): number
     getTotalSlides(): number
     getSlideNotes(slide?: Element): string

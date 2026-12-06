@@ -6,7 +6,6 @@ import setupFirebase from './firebase'
 import setupReveal from './reveal'
 import setupSync from './sync'
 import { inIframe } from './utils/dom'
-import { tc } from './utils/try'
 
 const config: FirebaseOptions = {
   apiKey: params.firebaseApiKey,
@@ -17,28 +16,45 @@ const config: FirebaseOptions = {
   measurementId: params.firebaseMeasurementId,
 }
 
-const hasFirebaseAPIKey = 'apiKey' in config && !!config.apiKey
+const hasFirebaseAPIKey = Boolean(config.apiKey)
 
-const main = async (reveal: Reveal | undefined) => {
-  if (!inIframe() && reveal) {
-    tc(setupReveal, hasFirebaseAPIKey)?.(reveal)
+const parsePresenterUids = (raw: string): string[] =>
+  raw
+    .split(',')
+    .map((uid) => uid.trim())
+    .filter(Boolean)
 
-    const { app, clientId, dbPaths } =
-      (await tc(setupFirebase, hasFirebaseAPIKey)?.(reveal, config)) || {}
+const main = (reveal: Reveal | undefined) => {
+  if (inIframe() || !reveal) {
+    return
+  }
 
-    if (app && clientId && dbPaths) {
-      tc(
-        setupSync,
-        hasFirebaseAPIKey,
-      )?.({
-        reveal,
-        app,
-        dbPaths,
-        clientId,
-        presenterUids: params.presenterUids.split(','),
-      })
-    }
+  try {
+    setupReveal(reveal)
+  } catch {
+    // Non-fatal UI enhancement failure
+  }
+
+  if (!hasFirebaseAPIKey) {
+    return
+  }
+
+  try {
+    const { app, instanceId, dbPaths, setupAuth } = setupFirebase(
+      reveal,
+      config,
+    )
+    const sync = setupSync({
+      reveal,
+      app,
+      dbPaths,
+      instanceId,
+      presenterUids: parsePresenterUids(params.presenterUids),
+    })
+    setupAuth(() => sync.endPresenterSession())
+  } catch {
+    // Firebase sync is optional; slides remain usable offline
   }
 }
 
-void main(window.Reveal)
+main(window.Reveal)

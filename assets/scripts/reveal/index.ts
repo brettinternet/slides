@@ -7,6 +7,7 @@ const openLinksInNewTab = () => {
   Array.from(document.links).forEach((anchor) => {
     if (isNotALinkToSlide(anchor.href)) {
       anchor.setAttribute('target', '_blank')
+      anchor.setAttribute('rel', 'noopener noreferrer')
     }
   })
 }

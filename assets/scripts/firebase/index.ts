@@ -1,52 +1,40 @@
-import { load } from '@fingerprintjs/fingerprintjs'
 import { initializeAnalytics } from 'firebase/analytics'
 import { type FirebaseOptions, initializeApp } from 'firebase/app'
 import type Reveal from 'reveal.js'
 
-// import presence from './presence'
 import { getSlug } from '../utils/url'
-import auth from './auth'
+import setupAuth from './auth'
 import header from './header'
 
 export type DbPaths = {
   presentation: string
-  presence: string
 }
 
-/**
- * Unique device ID
- */
-const getClientId = async () => {
-  const agent = await load()
-  const result = await agent.get()
-  return result.visitorId
-}
+const getInstanceId = (): string =>
+  typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2)}`
 
-const getDbPaths = (slug: string) => ({
+const getDbPaths = (slug: string): DbPaths => ({
   presentation: `presentations/${slug}`,
-  presence: `status/${slug}`,
 })
 
-export default async (reveal: Reveal, config: FirebaseOptions) => {
-  const clientId = await getClientId()
+export default (reveal: Reveal, config: FirebaseOptions) => {
   const dbPaths = getDbPaths(getSlug())
+  const instanceId = getInstanceId()
 
   const app = initializeApp(config)
   if (config.measurementId) {
     initializeAnalytics(app)
   }
 
-  auth(app)
   header(reveal)
-  // await presence({
-  //   app,
-  //   dbPaths,
-  //   clientId,
-  //   instanceId,
-  // })
+
   return {
     app,
     dbPaths,
-    clientId,
+    instanceId,
+    setupAuth: (onBeforeSignOut?: () => Promise<void> | void) =>
+      setupAuth(app, onBeforeSignOut),
   }
 }

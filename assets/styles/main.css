@@ -31,7 +31,8 @@
   height: 24px;
 }
 
-img {
+img,
+video {
   border: 1px solid #ccc;
   border-radius: 5px;
 }
@@ -41,6 +42,10 @@ img {
 .reveal.paused .pause-overlay {
   visibility: visible;
   opacity: 1;
+}
+
+.reveal.viewer-synced .pause-overlay {
+  pointer-events: none;
 }
 
 .twitter-tweet-rendered {
@@ -63,28 +68,6 @@ img {
   overflow-y: auto;
 }
 
-#chalkboard-controls {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  z-index: 400;
-}
-
-#chalkboard-controls ul {
-  list-style: none;
-  padding: 0;
-  margin: 1rem;
-}
-
-#chalkboard-controls button {
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  color: inherit;
-  padding: 0.25rem;
-  border-radius: 3px;
-}
-
 .fragment.small {
   font-size: 1.5rem;
   width: 60%;
@@ -94,18 +77,27 @@ img {
 /* Toasts */
 
 .toast {
-  padding: 1rem;
+  position: fixed;
+  top: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1000;
+  margin: 0;
+  padding: 0.75rem 1.25rem;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.85);
   text-align: center;
+  cursor: pointer;
 }
 
 .toast-info {
-  color: #3b82f6;
+  color: #60a5fa;
 }
 
 .toast-warn {
-  color: #eab308;
+  color: #facc15;
 }
 
 .toast-error {
-  color: #ef4444;
+  color: #f87171;
 }

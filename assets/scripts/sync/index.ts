@@ -4,28 +4,19 @@ import type Reveal from 'reveal.js'
 import type { DbPaths } from '../firebase'
 import slideSync from './sync'
 
-// import showChalkboardControls from './chalkboard'
-
 type Args = {
   reveal: Reveal
   app: FirebaseApp
-  clientId: string
+  instanceId: string
   presenterUids: string[]
   dbPaths: DbPaths
 }
 
-export default ({ reveal, app, clientId, presenterUids, dbPaths }: Args) => {
-  // const onPresentationStart = (isPresenter: boolean) => {
-  //   if (isPresenter) {
-  //     showChalkboardControls(reveal)
-  //   }
-  // }
+export default ({ reveal, app, instanceId, presenterUids, dbPaths }: Args) =>
   slideSync({
     app,
     reveal,
-    clientId,
+    instanceId,
     presenterUids,
     dbPaths,
-    // onPresentationStart,
   })
-}

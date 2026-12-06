@@ -1,8 +1,7 @@
-import Reveal from 'reveal.js'
+import type Reveal from 'reveal.js'
 
 declare global {
   interface Window {
     Reveal?: Reveal
-    RevealChalkboard: { init: (reveal: Reveal) => void }
   }
 }

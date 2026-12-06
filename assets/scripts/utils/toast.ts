@@ -10,14 +10,23 @@ const typeClasses: Record<ToastType, string> = {
   [ToastType.Error]: 'toast-error',
 }
 
+const TOAST_DURATION_MS = 5000
+
 /**
- * App-wide toast
+ * App-wide non-blocking toast notification
  */
 export const toast = (message: string, type: ToastType = ToastType.Info) => {
-  const p = document.createElement('P')
-  p.setAttribute('role', 'alert')
-  p.classList.add('toast', typeClasses[type])
-  const text = document.createTextNode(message)
-  p.appendChild(text)
-  document.body.prepend(p)
+  const el = document.createElement('p')
+  el.setAttribute('role', 'alert')
+  el.classList.add('toast', typeClasses[type])
+  el.textContent = message
+
+  const dismiss = () => {
+    window.clearTimeout(timer)
+    el.remove()
+  }
+
+  const timer = window.setTimeout(dismiss, TOAST_DURATION_MS)
+  el.addEventListener('click', dismiss)
+  document.body.appendChild(el)
 }

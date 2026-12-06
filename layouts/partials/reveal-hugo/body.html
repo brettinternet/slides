@@ -1,12 +1,7 @@
 <!-- Before body tag closes -->
 
-<header id="header" class="no-print" style="display:none;">
+<header id="header" class="no-print" data-slug="{{ .Section }}" style="display:none;">
   <div class="flex">
-    <div
-      id="viewer-count"
-      class="spacer-right text-center"
-      style="display:none;"
-    ></div>
     <button id="sync" class="flex action dim" style="display: none">
       <div id="sync-status-icon-active" style="display:none;">
         {{ partial "icons/play.svg" }}
@@ -23,30 +18,13 @@
       {{ partial "icons/user.svg" }}
     </button>
 
-    <div
-      id="firebase-ui"
-      class="no-print backdrop dropdown border flex column"
-      style="display:none;"
-      tabindex="0"
-      aria-hidden="true"
-    >
-      <div>
-        <button
-          id="firebase-ui-close"
-          class="flex action dim spacer-left"
-          title="Close"
-        >
-          {{ partial "icons/x.svg" }}
-        </button>
-      </div>
-    </div>
-
     <div class="relative">
       <button
         id="user-menu"
         class="dim flex action spacer-left"
         style="display:none;"
         title="User menu"
+        aria-expanded="false"
       >
         <div
           id="username"
@@ -76,7 +54,7 @@
           <button
             id="sign-out"
             class="flex action dropdown-item"
-            title="Open presentation notes"
+            title="Sign out"
           >
             <div class="spacer-right nowrap">Sign out</div>
             <div class="icon-sm">
@@ -109,11 +87,12 @@
   "presenterUids" $presenter_uids
 }}
 
-{{ $scripts := resources.Get "scripts/main.ts" | js.Build (dict "params" $env_vars) }}
-{{ if hugo.IsProduction }}
-  {{ $scripts = $scripts | fingerprint }}
-{{ end }}
-
+{{ $scripts := resources.Get "scripts/main.ts" | js.Build (dict "params" $env_vars "minify" hugo.IsProduction) }}
 {{ $build_version := default "dev" (getenv "HUGO_BUILD_VERSION") }}
 {{ $build_time := default "now" (getenv "HUGO_BUILD_TIME") }}
-<script src="{{ $scripts.Permalink }}" defer data-build-version="{{ $build_version }}" data-build-time="{{ $build_time }}"></script>
+{{ if hugo.IsProduction }}
+  {{ $scripts = $scripts | fingerprint }}
+<script src="{{ $scripts.RelPermalink }}" integrity="{{ $scripts.Data.Integrity }}" crossorigin="anonymous" defer data-build-version="{{ $build_version }}" data-build-time="{{ $build_time }}"></script>
+{{ else }}
+<script src="{{ $scripts.RelPermalink }}" defer data-build-version="{{ $build_version }}" data-build-time="{{ $build_time }}"></script>
+{{ end }}
