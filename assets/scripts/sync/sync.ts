@@ -267,11 +267,14 @@ export class Sync {
     ) {
       if (!this.isSynced) {
         this.magneticTimeout = window.setTimeout(() => {
+          const currentPosition = this.reveal.getIndices()
           if (
             this.presenterValues &&
             this.presenterValues.state === State.OVERVIEW_HIDDEN &&
-            position &&
-            this.isSameSlideLocation(position, this.presenterValues.indices)
+            this.isSameSlideLocation(
+              currentPosition,
+              this.presenterValues.indices,
+            )
           ) {
             this.startSync()
           }
