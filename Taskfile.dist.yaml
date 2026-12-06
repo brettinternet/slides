@@ -40,7 +40,7 @@ tasks:
     cmd: hugo --minify --cleanDestinationDir
 
   kill:
-    desc: Kill process running on client dev ßport
+    desc: Kill process running on client dev port
     cmd: lsof -t -i tcp:1313 | xargs kill
 
   check:
@@ -61,5 +61,5 @@ tasks:
       - test -d node_modules
 
   update-theme:
-    desc: Update git submodules
-    cmd: git submodule update --init --recursive --remote
+    desc: Update Hugo theme module
+    cmd: hugo mod get -u

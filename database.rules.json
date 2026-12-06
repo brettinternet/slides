@@ -1,0 +1,25 @@
+{
+  "rules": {
+    "presentations": {
+      "$slug": {
+        ".read": true,
+        ".write": "auth != null && auth.uid === 'REPLACE_WITH_PRESENTER_UID'",
+        ".validate": "newData.hasChildren(['state', 'indices', 'autoSlide', 'paused'])",
+        "state": {
+          ".validate": "newData.val() === 'overviewshown' || newData.val() === 'overviewhidden'"
+        },
+        "indices": {
+          ".validate": "newData.hasChildren(['h', 'v'])",
+          "h": { ".validate": "newData.isNumber()" },
+          "v": { ".validate": "newData.isNumber()" },
+          "f": { ".validate": "newData.isNumber() || newData.val() === null" }
+        },
+        "autoSlide": { ".validate": "newData.isBoolean()" },
+        "paused": { ".validate": "newData.isBoolean()" },
+        "presenterUid": { ".validate": "newData.isString()" },
+        "sourceInstanceId": { ".validate": "newData.isString()" },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}

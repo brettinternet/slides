@@ -6,6 +6,9 @@ on:
     branches:
       - main
 
+permissions:
+  contents: write
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -17,29 +20,19 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Setup Git
-        run: |
-          git config --global user.name "$GITHUB_ACTOR"
-          git config --global user.email "$GITHUB_ACTOR@users.noreply.github.com"
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup Hugo
-        uses: peaceiris/actions-hugo@v3
+        uses: peaceiris/actions-hugo@d1c81a15d4e6dca7086a17b9c2565cb70fd576bf # v3
         with:
-          hugo-version: "0.148.0"
+          hugo-version: "0.165.0"
           extended: true
 
-      - name: Install bun
-        uses: oven-sh/setup-bun@v2
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
 
-      - name: Install node module dependencies
-        run: bun ci
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
 
       # New syntax for setting environment variables:
       # https://docs.github.com/en/free-pro-team@latest/actions/reference/workflow-commands-for-github-actions#environment-files
@@ -49,7 +42,7 @@ jobs:
           echo "HUGO_BUILD_TIME=$(date --iso-8601=seconds)" >> $GITHUB_ENV
 
       - name: Build
-        run: hugo --minify
+        run: hugo --minify --cleanDestinationDir
         env:
           NODE_ENV: production
           HUGO_FIREBASE_API_KEY: ${{ secrets.HUGO_FIREBASE_API_KEY }}
@@ -60,10 +53,9 @@ jobs:
           HUGO_FIREBASE_MEASUREMENT_ID: ${{ secrets.HUGO_FIREBASE_MEASUREMENT_ID }}
           HUGO_PRESENTER_UIDS: ${{ secrets.HUGO_PRESENTER_UIDS }}
 
-      # source: https://github.com/tschaub/gh-pages/issues/345#issuecomment-608243163
       - name: Deploy site
-        run: |
-          git remote set-url origin https://git:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git
-          bunx gh-pages -d public -u "$GITHUB_ACTOR@users.noreply.github.com" -m "deploy revision $HUGO_BUILD_VERSION"
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./public
+          commit_message: "deploy revision ${{ env.HUGO_BUILD_VERSION }}"

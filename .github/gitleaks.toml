@@ -1,9 +1,3 @@
 # https://github.com/gitleaks/gitleaks#configuration
 [extend]
 useDefault = true
-
-[[allowlists]]
-description = "ignore public keys in public workflow"
-paths = [
-  '''publish\.yaml''',
-]

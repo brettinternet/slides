@@ -36,18 +36,7 @@ task init
 Create a Google Firebase project. Add Firebase config values to `.env` in
 order to use slide sync
 
-Add a ruleset to Realtime Database rules with your Firebase user UID:
-
-```json
-{
-  "rules": {
-    "presentations": {
-      ".read": true,
-      ".write": "auth.uid === 'xxxxx'"
-    }
-  }
-}
-```
+Configure Firebase Realtime Database rules using [database.rules.json](./database.rules.json) with your authorized presenter UID(s).
 
 ### Slides
 
