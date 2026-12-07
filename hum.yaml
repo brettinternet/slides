@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/brettinternet/hum/main/hum.schema.json
+version: 1
+environment:
+  files:
+    - path: .env
+      required: false
+processes:
+  web:
+    argv: [mise, exec, --, task, start]
+    ready:
+      http: http://localhost:1313/slides/
