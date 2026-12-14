@@ -100,12 +100,15 @@ const setDisplayName = (user: User) => {
 const setUserImage = (user: User) => {
   const userIcon = document.getElementById('user-icon')
   if (userIcon) {
-    userIcon.classList.add('with-image')
+    userIcon.classList.remove('with-image')
     userIcon.querySelector('img')?.remove()
-    const image = document.createElement('img')
-    image.src = user.photoURL || ''
-    image.alt = user.displayName || ''
-    userIcon.appendChild(image)
+    if (user.photoURL) {
+      userIcon.classList.add('with-image')
+      const image = document.createElement('img')
+      image.src = user.photoURL
+      image.alt = user.displayName || ''
+      userIcon.appendChild(image)
+    }
   }
 }
 
@@ -113,8 +116,5 @@ export const handleSignedIn = (user: User) => {
   hideSignIn()
 
   setDisplayName(user)
-
-  if (user.photoURL) {
-    setUserImage(user)
-  }
+  setUserImage(user)
 }
